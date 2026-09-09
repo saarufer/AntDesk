@@ -1,0 +1,52 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="o">?</pre>
+<script>window.onerror=function(m,s,l){document.getElementById('o').textContent="ERR "+m+" @"+l;};</script>
+<script src="js/core.js"></script><script src="js/phero.js"></script>
+<script src="js/ants.js"></script><script src="js/sim.js"></script>
+<script>
+var A=window.AntSim,L=[];
+try{
+  var SEEDS=[4242,7,99,1234,555,31337];
+  var NM=['觅食','搬运','挖掘','育幼','蚁后','待命','站岗','碾种','侍从','报信','吃饭'],SP={};
+  var T={ants:0,spin:0,digStuck:0,offField:0,pen:0,moving:0,samp:0,starved:0,majors:0,rooms:0,dug:0};
+  for(var si=0;si<SEEDS.length;si++){
+    var sim=new A.Sim(220,150,SEEDS[si]); sim.setGrowth(90); var n=0;
+    for(var i=0;i<50000;i++){ if(i%2000===0){sim.feed((sim.nest.x+(n%7-3)*26)|0,4,55);n++;} sim.step(); }
+    var st=sim.ants.map(function(a){return{x0:a.x,y0:a.y,px:a.x,py:a.y,path:0,far:0,dig:0,off:0};});
+    for(i=0;i<3200;i++){ sim.step();
+      var nn=Math.min(st.length,sim.ants.length);
+      for(var k=1;k<nn;k++){var a=sim.ants[k],s=st[k];
+        var d=Math.hypot(a.x-s.px,a.y-s.py); s.path+=d; s.px=a.x; s.py=a.y;
+        var fd=Math.hypot(a.x-s.x0,a.y-s.y0); if(fd>s.far)s.far=fd;
+        if(a.state===2)s.dig++;
+        if(sim.fNest.at(a.x|0,a.y|0)<0)s.off++;}
+      if(i%40===0){ for(k=1;k<nn;k++){ T.samp++; if(Math.hypot(sim.ants[k].x-st[k].px2||0,0)>=0){} } }
+    }
+    var nn=Math.min(st.length,sim.ants.length);
+    T.ants+=nn-1;
+    for(k=1;k<nn;k++){var a2=sim.ants[k],s2=st[k];
+      if(s2.path>150&&s2.far<6){T.spin++;var kn=NM[a2.state]+(a2.caste===1?'(兵)':'');SP[kn]=(SP[kn]||0)+1;}                 // 走个不停却哪也没去 = 原地打转
+      if(s2.dig>2000&&s2.far<6)T.digStuck++;             // 整段时间都在挖、却挖不出去 = 卡在自己挖的坑里
+      if(s2.off>1600)T.offField++;                       // 长期待在导航场覆盖不到的格子
+      if(s2.far<3)T.pen++;}                              // 整整3200帧没离开过3格
+    var s3=sim.stats?sim.stats():null;
+    T.starved+=sim.colony.starved||0;
+    var jc={},NM2=['觅食','搬运','挖掘','育幼','蚁后','待命','站岗','碾种','侍从','报信','吃饭'];
+    for(var z=0;z<sim.ants.length;z++){var kz=NM2[sim.ants[z].state];jc[kz]=(jc[kz]||0)+1;}
+    var jp=[];for(var zk in jc)jp.push(zk+":"+jc[zk]);
+    if(!window.DET)window.DET=[];
+    window.DET.push("  seed"+SEEDS[si]+" 蚁口"+sim.ants.length+" 存粮"+sim.colony.food.toFixed(0)+
+      " 生种子"+sim.colony.raw.toFixed(0)+" 卵幼蛹"+sim.colony.brood.length+
+      " 搬回"+(sim.colony.hauled||0)+" | "+jp.join(" "));
+    T.majors+=sim.ants.filter(function(x){return x.caste===1;}).length;
+    T.rooms+=sim.rooms.length; T.dug+=sim.grid.dug;
+  }
+  L.push("6 图合计 蚂蚁 "+T.ants+"   (兵蚁 "+T.majors+"  巢室 "+T.rooms+"  已挖 "+T.dug+"  饿死 "+T.starved+")");
+  var sp=[];for(var q in SP)sp.push(q+" "+SP[q]);
+  L.push("原地打转(走>150格却没离开6格): "+T.spin+"  ("+(100*T.spin/T.ants).toFixed(2)+"%)   "+sp.join(" "));
+  L.push("挖掘卡死(整段都在挖却没挖出去): "+T.digStuck+"  ("+(100*T.digStuck/T.ants).toFixed(2)+"%)");
+  L.push("掉出导航场(半数以上时间 fNest=-1): "+T.offField+"  ("+(100*T.offField/T.ants).toFixed(2)+"%)");
+  L=L.concat(window.DET||[]);
+  L.push("完全没挪窝(3200帧内没离开3格): "+T.pen+"  ("+(100*T.pen/T.ants).toFixed(1)+"%  这个越高越好，说明大部分蚂蚁是静止的)");
+}catch(e){L.push("EXCEPTION "+e.message+"\n"+e.stack);}
+document.getElementById('o').textContent=L.join("\n");
+</script>

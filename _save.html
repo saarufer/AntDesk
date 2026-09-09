@@ -1,0 +1,26 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="o">?</pre>
+<script>window.onerror=function(m,s,l){document.getElementById('o').textContent="ERR "+m+" @"+l;};</script>
+<script src="js/core.js"></script><script src="js/phero.js"></script>
+<script src="js/ants.js"></script><script src="js/sim.js"></script><script src="js/save.js"></script>
+<script>
+var A=window.AntSim,L=[];
+try{
+  var sim=new A.Sim(220,150,4242); sim.setGrowth(30); sim.targetPop=140;
+  for(var i=0;i<30000;i++){ if(i%2000===0)sim.feed((sim.nest.x+20)|0,4,55); sim.step(); }
+  var before={ants:sim.ants.length,brood:sim.colony.brood.length,food:(sim.colony.food+sim.ants.reduce(function(t,a){return t+(a.load||0);},0)).toFixed(2),
+               raw:sim.colony.raw.toFixed(2),dug:sim.grid.dug,rooms:sim.rooms.length,tick:sim.tick,tgt:sim.targetPop,growth:sim.growth};
+  var ok=A.saveGame(sim);
+  var sim2=new A.Sim(220,150,1); var loaded=A.loadGame(sim2);
+  var after={ants:sim2.ants.length,brood:sim2.colony.brood.length,food:(sim2.colony.food+sim2.ants.reduce(function(t,a){return t+(a.load||0);},0)).toFixed(2),
+             raw:sim2.colony.raw.toFixed(2),dug:sim2.grid.dug,rooms:sim2.rooms.length,tick:sim2.tick,tgt:sim2.targetPop,growth:sim2.growth};
+  var same=JSON.stringify(before)===JSON.stringify(after);
+  L.push("saveGame="+ok+"  loadGame="+loaded+"  存读一致="+(same?"是":"否"));
+  L.push("存档前: "+JSON.stringify(before));
+  L.push("读档后: "+JSON.stringify(after));
+  L.push("存档大小: "+((localStorage.getItem(Object.keys(localStorage)[0])||"").length/1024).toFixed(1)+" KB");
+  for(i=0;i<4000;i++) sim2.step();     // 读档之后还能继续跑
+  L.push("读档后再跑 4000 帧: 蚂蚁 "+sim2.ants.length+" 卵幼蛹 "+sim2.colony.brood.length+" 无异常");
+  A.clearSave();
+}catch(e){L.push("EXCEPTION "+e.message+"\n"+e.stack);}
+document.getElementById('o').textContent=L.join("\n");
+</script>

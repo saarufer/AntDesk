@@ -1,0 +1,88 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="o">?</pre>
+<script>window.onerror=function(m,s,l){document.getElementById('o').textContent="ERR "+m+" @"+l;};</script>
+<script src="js/core.js"></script><script src="js/phero.js"></script>
+<script src="js/ants.js"></script><script src="js/sim.js"></script>
+<script>
+var A=window.AntSim,L=[];
+try{
+var ST=A.ST;
+// 每个有目标的岗位，各给一个"越小越接近完成"的标尺 + 一个算数得上进展的阈值
+function goalOf(sim,a){
+  var x=a.x|0,y=a.y|0;
+  switch(a.state){
+    case ST.SEARCH: return {k:"觅食",       v:-Math.hypot(a.x-a._ex,a.y-a._ey), eps:6,  d:"离出发点越走越远"};
+    case ST.RETURN: {var v=sim.fStore.at(x,y); if(v<0)v=sim.fNest.at(x,y);
+                     return v<0?null:{k:"搬运",v:v,eps:3,d:"到粮仓的距离"};}
+    case ST.DIG:    return a.digPhase===0
+                      ? {k:"挖掘·走去掌子面", v:Math.hypot(a.tx-a.x,a.ty-a.y), eps:3, d:"到掌子面的直线距离"}
+                      : {k:"挖掘·开挖",       v:a.digLeft,                     eps:3, d:"这条巷道还剩多少格"};
+    case ST.NURSE:  {var b=sim.fBrood.at(x,y); return b<0?null:{k:"育幼",v:b,eps:3,d:"到最饿幼虫的距离"};}
+    case ST.PROCESS:return {k:"碾种",  v:-a.grind,      eps:5, d:"碾了多少下"};
+    case ST.REPORT: return {k:"报信",  v:a.reportLeft,  eps:1, d:"还要通知几只"};
+    case ST.ATTEND: {var q=sim.ants[0]; return {k:"侍从",v:Math.hypot(a.x-q.x,a.y-q.y),eps:3,done:4,d:"到蚁后的距离(<4格就算到位)"};}
+  }
+  return null;   // 待命 / 站岗 / 蚁后：没有目标，站着不动才是对的
+}
+var SEEDS=[4242,7,99,1234,555,31337];
+var G={},N={};                       // G=有目标岗位的回合统计  N=无目标岗位的位移统计
+function gi(k){return G[k]||(G[k]={n:0,stuck:0,fr:0,worst:null,desc:""});}
+function ni(k){return N[k]||(N[k]={n:0,path:0,fr:0});}
+for(var si=0;si<SEEDS.length;si++){
+  var sim=new A.Sim(220,150,SEEDS[si]); sim.setGrowth(90); var fed=0;
+  if(!window.RP)window.RP=0;
+  for(var i=0;i<50000;i++){ if(i%2000===0){sim.feed((sim.nest.x+(fed%7-3)*26)|0,4,55);fed++;} sim.step(); }
+  var ep=new Map();                  // 用蚂蚁对象做键，蚂蚁死了增了都不会串号
+  function close(a,r){
+    if(!r||!r.k)return;
+    var g=gi(r.k); g.n++; g.fr+=r.t; g.desc=r.d;
+    // 卡住 = 这个回合拖过 600 帧，而它自己的目标量从头到尾没推进过一个阈值
+    if(r.done!==undefined && r.best<=r.done) return;   // 目标已达成，站着不动是对的
+    if(r.t>600 && (r.v0-r.best)<r.eps){ g.stuck++;
+      if(!g.worst||r.t>g.worst.t) g.worst={t:r.t,seed:SEEDS[si],v0:r.v0.toFixed(1),best:r.best.toFixed(1),
+        caste:a.caste===1?"兵":"工",x:a.x.toFixed(0),y:a.y.toFixed(0)}; }
+  }
+  for(i=0;i<3200;i++){
+    if(i%800===0){sim.feed((sim.nest.x+(fed%7-3)*26)|0,4,55);fed++;}   // 观察窗口里也要投喂，否则测的全是剩饭
+    sim.step();
+    for(var k=1;k<sim.ants.length;k++){
+      var a=sim.ants[k], r=ep.get(a);
+      if(a._ex===undefined||(r&&r.st!==a.state)){a._ex=a.x;a._ey=a.y;}   // 觅食回合的起点
+      var g=goalOf(sim,a);
+      var key=g?g.k:null, ph=(a.state===ST.DIG)?a.digPhase:-1;
+      if(!r||r.st!==a.state||r.ph!==ph){                // 换岗 = 上一个回合结束
+        if(r)close(a,r);
+        r=g?{k:g.k,st:a.state,ph:ph,t:0,v0:g.v,best:g.v,eps:g.eps,done:g.done,d:g.d}
+            :{k:null,st:a.state,ph:ph,t:0,px:a.x,py:a.y,path:0};
+        ep.set(a,r);
+      }
+      r.t++;
+      if(g){ if(g.v<r.best)r.best=g.v; }
+      else { r.path+=Math.hypot(a.x-r.px,a.y-r.py); r.px=a.x; r.py=a.y; }
+    }
+  }
+  window.RP+=(sim.dbg?sim.dbg.report:0);
+  // 窗口结束时还没打完的回合也算进去
+  for(k=1;k<sim.ants.length;k++){var a2=sim.ants[k],r2=ep.get(a2);if(!r2)continue;
+    if(r2.k)close(a2,r2);
+    else{var nm=["觅食","搬运","挖掘","育幼","蚁后","待命","站岗","碾种","侍从","报信","吃饭"][r2.st];
+         var q=ni(nm); q.n++; q.path+=r2.path; q.fr+=r2.t;}}
+}
+L.push("== 有目标的岗位：一个「回合」= 从接下这个活到离开它 ==");
+L.push("岗位                  回合数   平均时长   卡住(拖过600帧且目标量毫无推进)   判据");
+var order=["觅食","搬运","挖掘·走去掌子面","挖掘·开挖","育幼","碾种","报信","侍从"];
+for(var oi=0;oi<order.length;oi++){var kk=order[oi],v=G[kk];if(!v)continue;
+  L.push(("  "+kk+"                    ").slice(0,22)+
+    (""+v.n+"        ").slice(0,9)+
+    ((v.fr/v.n).toFixed(0)+"帧      ").slice(0,11)+
+    (v.stuck+" ("+(100*v.stuck/v.n).toFixed(2)+"%)                 ").slice(0,26)+v.desc);
+  if(v.worst)L.push("        最久的一次: seed"+v.worst.seed+" "+v.worst.caste+"蚁 拖了"+v.worst.t+
+    "帧 目标量 "+v.worst.v0+"→最好也只到 "+v.worst.best+" @("+v.worst.x+","+v.worst.y+")");}
+L.push("");
+L.push("6 图合计实际送达的通报: "+window.RP+" 次（每次 = 一只待命蚁被叫起来出勤）");
+L.push("== 无目标的岗位：没活干，站着不动才是对的，不该拿位移当卡住 ==");
+for(var nk in N){var q2=N[nk];
+  L.push("  "+nk+"  "+q2.n+" 段  平均每段 "+(q2.fr/q2.n).toFixed(0)+" 帧，其间共走 "+
+    (q2.path/q2.n).toFixed(1)+" 格（= 每帧 "+(q2.path/q2.fr).toFixed(4)+" 格，全速是 0.21）");}
+}catch(e){L.push("EXCEPTION "+e.message+"\n"+e.stack);}
+document.getElementById('o').textContent=L.join("\n");
+</script>

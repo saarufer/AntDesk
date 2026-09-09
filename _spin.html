@@ -1,0 +1,69 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="o">?</pre>
+<script>window.onerror=function(m,s,l){document.getElementById('o').textContent="ERR "+m+" @"+l;};</script>
+<script src="js/core.js"></script><script src="js/phero.js"></script>
+<script src="js/ants.js"></script><script src="js/sim.js"></script>
+<script>
+var A=window.AntSim,L=[],NM=['觅食','搬运','挖掘','育幼','蚁后','待命','站岗','碾种','侍从','报信','吃饭'];
+// 眼睛看到的"原地打转" = 一小段时间里转了很多角度、却几乎没挪窝
+var WIN=120, TURN=6.0, MOVE=1.5;      // 2 秒内转够 ~1 圈，位移不到 1.5 格
+function run(growth, label, seeds, warm){
+  var byState={}, spinFrames=0, spinRaw=0, totFrames=0, stuckHi=0;
+  for(var si=0;si<seeds.length;si++){
+    var sim=new A.Sim(220,150,seeds[si]); sim.setGrowth(growth); var n=0;
+    for(var i=0;i<warm;i++){ if(i%2000===0){sim.feed((sim.nest.x+(n%7-3)*26)|0,4,55);n++;} sim.step(); }
+    var st=new Map();
+    for(i=0;i<4800;i++){
+      if(i%1200===0){sim.feed((sim.nest.x+(n%7-3)*26)|0,4,55);n++;}
+      sim.step();
+      for(var k=1;k<sim.ants.length;k++){
+        var a=sim.ants[k], s=st.get(a);
+        if(!s){ s={turn:0,dturn:0,px:a.x,py:a.y,pa:a.a,da:a.a,pda:a.a,x0:a.x,y0:a.y,t:0,stk:0}; st.set(a,s); }
+        var da=a.a-s.pa; while(da>Math.PI)da-=6.283185; while(da<-Math.PI)da+=6.283185;
+        s.turn+=Math.abs(da); s.pa=a.a; s.t++;
+        // 屏幕上真正看到的是平滑之后的朝向（render.js 里每帧向目标靠 16%）
+        var dd=a.a-s.da; while(dd>Math.PI)dd-=6.283185; while(dd<-Math.PI)dd+=6.283185;
+        s.da+=dd*0.16;
+        var dv=s.da-s.pda; while(dv>Math.PI)dv-=6.283185; while(dv<-Math.PI)dv+=6.283185;
+        s.dturn+=Math.abs(dv); s.pda=s.da;
+        if(a.stuck>0)s.stk++;
+        if(s.t>=WIN){
+          totFrames+=WIN;
+          if(s.dturn>TURN && Math.hypot(a.x-s.x0,a.y-s.y0)<MOVE){
+            spinFrames+=WIN;
+            var key=NM[a.state]+(a.caste===1?"(兵)":"")+(a.state===0?("/分支"+(a._br||0)):"");
+            if(!byState[key])byState[key]={n:0,stk:0};
+            byState[key].n++; byState[key].stk+=s.stk;
+            if(window.EX===undefined)window.EX=[];
+            if(a.state===0 && window.EX.length<4){
+              var cx=a.x|0,cy=a.y|0,CH=[".","#","o","S","F","$","s"],rows=[];
+              rows.push("  觅食打转样本: pos=("+a.x.toFixed(1)+","+a.y.toFixed(1)+") 离洞口x "+(a.x-sim.nest.x).toFixed(0)+
+                " 地下="+(sim.grid.get(cx,cy)!==0)+" arrived="+!!a.arrived+" climb="+(a.climb|0)+
+                " timer="+a.timer+" wp="+(a.wp?a.wp.x.toFixed(0):"无")+" stuck="+a.stuck+
+                " 转了"+s.turn.toFixed(1)+"弧度 位移"+Math.hypot(a.x-s.x0,a.y-s.y0).toFixed(1));
+              for(var yy=cy-4;yy<=cy+3;yy++){var row="";
+                for(var xx=cx-13;xx<=cx+13;xx++) row+=(xx===cx&&yy===cy)?"@":CH[sim.grid.get(xx,yy)];
+                rows.push("     |"+row+"|");}
+              window.EX = window.EX.concat(rows);
+            }
+          }
+          if(s.turn>TURN && Math.hypot(a.x-s.x0,a.y-s.y0)<MOVE) spinRaw+=WIN;
+          s.turn=0; s.dturn=0; s.x0=a.x; s.y0=a.y; s.t=0; s.stk=0;
+        }
+      }
+    }
+  }
+  var parts=[]; for(var q in byState) parts.push(q+" "+byState[q].n+"段(其中撞墙帧占"+
+    (100*byState[q].stk/(byState[q].n*WIN)).toFixed(0)+"%)");
+  L.push(label+"  屏幕上看到的打转 "+(100*spinFrames/totFrames).toFixed(2)+"%  （逻辑朝向口径 "+(100*spinRaw/totFrames).toFixed(2)+"%）");
+  L.push("   "+(parts.join("  ")||"无"));
+  if(window.EX){L=L.concat(window.EX);window.EX=[];}
+}
+try{
+  L.push("判据：连续 120 帧（2 秒）内转够 6 弧度（≈1 圈）而位移不到 1.5 格 = 在打转");
+  L.push("");
+  run(90, "growth 90（养到 5 万帧，6 图）", [4242,7,99,1234,555,31337], 50000);
+  L.push("");
+  run(1,  "growth 1 按现实（开局阶段，3 图）", [4242,7,99], 6000);
+}catch(e){L.push("EXCEPTION "+e.message+"\n"+e.stack);}
+document.getElementById('o').textContent=L.join("\n");
+</script>

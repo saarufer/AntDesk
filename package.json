@@ -1,0 +1,38 @@
+{
+  "name": "antnest",
+  "version": "0.1.0",
+  "description": "蚁巢 · Pheidole —— 桌面蚁群模拟",
+  "main": "electron/main.js",
+  "author": "chen",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:portable": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^44.3.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.chen.antnest",
+    "productName": "AntNest",
+    "directories": { "output": "dist" },
+    "files": [
+      "index.html",
+      "js/**/*",
+      "assets/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": ["nsis", "portable"],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "蚁巢"
+    }
+  }
+}

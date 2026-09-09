@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="o">?</pre>
+<script>window.onerror=function(m,s,l){document.getElementById('o').textContent="ERR "+m+" @"+l;};</script>
+<script src="js/core.js"></script><script src="js/phero.js"></script>
+<script src="js/ants.js"></script><script src="js/sim.js"></script>
+<script>
+var A=window.AntSim,L=[];
+try{
+  var sim=new A.Sim(220,150,4242); sim.setGrowth(90); var n=0;
+  for(var i=0;i<50000;i++){ if(i%2000===0){sim.feed((sim.nest.x+(n%7-3)*26)|0,4,55);n++;} sim.step(); }
+  L.push("规模: 蚂蚁 "+sim.ants.length+"  卵幼蛹 "+sim.colony.brood.length+"  已挖 "+sim.grid.dug+"  巢室 "+sim.rooms.length);
+  var t0=performance.now();
+  for(i=0;i<3000;i++){ if(i%800===0)sim.feed((sim.nest.x+18)|0,4,55); sim.step(); }
+  var ms=(performance.now()-t0)/3000;
+  L.push("sim.step() 平均 "+ms.toFixed(3)+" ms/帧（60fps 的预算是 16.7ms，渲染另算）");
+}catch(e){L.push("EXCEPTION "+e.message+"\n"+e.stack);}
+document.getElementById('o').textContent=L.join("\n");
+</script>

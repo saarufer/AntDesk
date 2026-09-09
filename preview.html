@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>蚁巢 · 快进预览</title>
+<style>body{margin:0;background:#0d1420}canvas{display:block}</style>
+<canvas id="cv"></canvas>
+<script src="js/core.js"></script><script src="js/phero.js"></script>
+<script src="js/ants.js"></script><script src="js/sim.js"></script><script src="js/render.js"></script>
+<script>
+/* 开发用：不开界面，直接空跑 N 帧（并定期自动投喂）再画一张图，
+   用来快速看成熟蚁巢长什么样、或者截图对比改动效果。
+
+   preview.html?t=45000                 跑 4.5 万帧后画全景
+   preview.html?t=45000&z=17&at=nest    跑完再把镜头拉到蚁后室，放大 17px/格
+   at = nest | entrance | granary       ；加 &phero=1 叠加信息素图层
+   注意 t 也决定昼夜相位：一天 = 3600 帧，t%3600/3600 即当前时刻 */
+var A = window.AntSim, q = new URLSearchParams(location.search);
+var cv = document.getElementById('cv');
+cv.width = 1100; cv.height = 750;
+
+var sim = new A.Sim(220, 150, +(q.get('seed') || 4242));
+sim.setGrowth(+(q.get('g') || 90));   // 预览默认用快速发育，否则要等很久才有变化
+var view = new A.Render(sim, cv, 8);
+
+var N = +(q.get('t') || 45000), n = 0;
+for (var i = 0; i < N; i++){
+  if (i % 2000 === 0){ sim.feed((sim.nest.x + (n % 7 - 3) * 26) | 0, 4, 55); n++; }
+  sim.step();
+}
+
+var z = +(q.get('z') || 0);
+if (z){
+  view.cam.zoom = z;
+  var at = q.get('at') || 'nest';
+  if (at === 'queen' || at === 'nest'){ view.cam.x = sim.nest.x; view.cam.y = sim.nest.y; }
+  else if (at === 'entrance'){ view.cam.x = sim.entrance.x; view.cam.y = sim.entrance.y + 4; }
+  else if (at === 'granary'){
+    for (var k = 1; k < sim.rooms.length; k++)
+      if (sim.rooms[k].kind === A.ROOM.GRANARY){ view.cam.x = sim.rooms[k].x; view.cam.y = sim.rooms[k].y; break; }
+  }
+  view.clampCam();
+}
+view.showPhero = !!q.get('phero');
+view.draw();
+</script>

@@ -1,0 +1,7 @@
+# 依赖和打包产物：体积大，而且都能从源码重新生成
+node_modules/
+dist/
+
+# 打包器的中间文件
+builder-debug.yml
+*.log
