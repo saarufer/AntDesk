@@ -4,12 +4,13 @@
    - 关窗口 = 收进托盘，蚁群继续活；真要退出走托盘菜单
    - 记住窗口位置/大小/是否置顶 */
 'use strict';
-const { app, BrowserWindow, Tray, Menu, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, shell, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.join(__dirname, '..');
 const ICON = path.join(ROOT, 'assets', 'icon.ico');
+const IS_MAC = process.platform === 'darwin';
 
 let win = null;
 let tray = null;
@@ -72,7 +73,10 @@ function createWindow(){
 }
 
 function buildTray(){
-  tray = new Tray(ICON);
+  // macOS 的 Tray 读不了 .ico，而且菜单栏图标得缩到 18px，不然会撑满整条菜单栏
+  tray = new Tray(IS_MAC
+    ? nativeImage.createFromPath(path.join(ROOT, 'assets', 'icon.png')).resize({ width: 18, height: 18 })
+    : ICON);
   const menu = Menu.buildFromTemplate([
     { label: '显示蚁巢', click: () => { win.show(); win.focus(); } },
     {

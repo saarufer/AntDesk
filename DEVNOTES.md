@@ -425,6 +425,27 @@ npm run dist                             # 打包
   返回的是一个路径字符串而不是 API，报 `Cannot read properties of undefined (reading 'whenReady')`。
   要 **unset** 而不是置空：`env -u ELECTRON_RUN_AS_NODE electron .`
 
+### 4. Mac 版 .dmg（已实测，Apple Silicon）
+
+必须在 Mac 上打（dmg 的生成依赖 macOS 自带工具）。步骤同上，最后一步换成：
+
+```
+npm run dist:mac
+```
+
+产物在 `dist/`：`AntNest-0.1.0-mac-arm64.dmg`（M 系列）和 `AntNest-0.1.0-mac-x64.dmg`（Intel），各约 130 MB。
+
+- **没有签名、没有公证**（`"identity": null`），只有 Electron 自带的 ad-hoc 签名。
+  玩家第一次打开要去「隐私与安全性」点「仍要打开」；
+  从网上下载后若提示「已损坏」，是隔离属性的问题，`xattr -cr /Applications/AntNest.app` 解决。
+  想去掉这一步得有 Apple Developer 账号（$99/年）做签名 + notarize。
+- **托盘图标**：macOS 的 `Tray` 读不了 `.ico`，而且菜单栏图标按原尺寸显示，
+  512px 的图会撑满整条菜单栏。所以 Mac 上用 `icon.png` 缩到 18px。
+- 应用图标用 `assets/icon.png`（512px），electron-builder 自动转成 `.icns`。
+- 关窗口同样只是隐藏；点 Dock 图标（`activate`）或菜单栏图标里的「显示蚁巢」叫回来，
+  ⌘Q 走 `before-quit` 真正退出。
+- 存档在 `~/Library/Application Support/antnest`（目录名取自 package.json 的 `name`）。
+
 页面里写死了 CSP（`default-src 'none'` 起步，脚本只允许 `'self'`）：所有资源都是本地的、
 不联网，这样既消掉了 Electron 的安全警告，也防止以后不小心引入外部脚本。
 `file://` 直接双击打开也照常工作，两条路都验过。
